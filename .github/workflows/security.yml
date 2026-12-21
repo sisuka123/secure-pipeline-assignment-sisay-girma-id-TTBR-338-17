@@ -2,7 +2,6 @@ name: Security Pipeline
 on:
   pull_request:
     branches: [ main ]
-
 permissions:
   contents: read
   pull-requests: write
@@ -18,3 +17,71 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config p/security-audit --error app.js
+
+  trivy-hard:
+    name: Trivy Hard Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+
+  trivy-soft:
+    name: Trivy Soft Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: MEDIUM,LOW
+          exit-code: '0'
+          output: trivy-soft.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-soft-report
+          path: trivy-soft.txt
+
+  checkov:
+    name: Checkov IaC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform/
+          check: CKV_AWS_24
+
+  build:
+    needs: [semgrep, trivy-hard, checkov]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+
+  dast-scan:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: https://example.com
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: zap-report
