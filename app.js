@@ -1,4 +1,4 @@
-function calculate(input) {
-  return eval(input);
+function parseInput(input) {
+  return JSON.parse(input);
 }
-module.exports = calculate;
+module.exports = parseInput;
