@@ -1,0 +1,11 @@
+policy:
+  hard_gate:
+    severity: [CRITICAL, HIGH]
+    action: fail
+  soft_gate:
+    severity: [MEDIUM, LOW]
+    action: warn
+  ignore:
+    - cve_id: CVE-2020-28500
+      expires: 2027-01-20
+      reason: Temporary accepted risk for the lab
